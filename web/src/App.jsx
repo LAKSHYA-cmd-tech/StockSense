@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, countdown, fmt, store, waitForCommand } from "./api.js";
+import { IS_STATIC, api, countdown, fmt, store, waitForCommand } from "./api.js";
 import { About, ChartView, ModelView, NewsView, Overview, ScreenerView } from "./components/Views.jsx";
 import { AdminPanel, ErrorBoundary, SystemView } from "./components/System.jsx";
 
@@ -164,6 +164,7 @@ export default function App() {
     let alive = true;
     loadStock(sel).catch((e) => alive && setError(e.message));
     const es = api.stream(sel);
+    if (es.isStatic) setStreamOk(true);
     es.onopen = () => alive && setStreamOk(true);
     es.onerror = () => alive && setStreamOk(false);
     es.onmessage = (ev) => {
@@ -277,8 +278,8 @@ export default function App() {
           {!visibleTickers.length && <p className="hint" style={{ padding: "8px 10px" }}>No matching stocks.</p>}
         </div>
         <div className="side-foot">
-          <span className={`live-dot ${streamOk ? "" : "off"}`} /> {streamOk ? "Live feed connected" : "Reconnecting…"}<br />
-          {mstatus?.state === "open" ? "Quotes refresh every 15s" : "After-hours · checking every 60s"}<br />
+          <span className={`live-dot ${streamOk ? "" : "off"}`} /> {IS_STATIC ? "Interactive Snapshot Demo" : streamOk ? "Live feed connected" : "Reconnecting…"}<br />
+          {IS_STATIC ? "Model v20261202 · FinBERT AI" : mstatus?.state === "open" ? "Quotes refresh every 15s" : "After-hours · checking every 60s"}<br />
           NSE Equities · FinBERT News AI
         </div>
       </aside>

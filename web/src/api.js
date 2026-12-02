@@ -18,7 +18,27 @@ async function request(path, { method = "GET", body, admin = false } = {}) {
   return res.json();
 }
 
-export const api = {
+export const IS_STATIC = import.meta.env.VITE_STATIC_DEMO === "1";
+
+const staticErr = () => Promise.reject(
+  new Error("Static Hugging Face demo is read-only. Clone LAKSHYA-cmd-tech/StockSense for live worker & training controls."),
+);
+
+export const api = IS_STATIC ? {
+  tickers: () => request("./demo-data/tickers.json"),
+  stock: (t) => request(`./demo-data/stock-${encodeURIComponent(t)}.json`),
+  market: () => request("./demo-data/market.json"),
+  system: () => request("./demo-data/system.json"),
+  command: () => staticErr(),
+  stream: () => ({ isStatic: true, onopen: null, onerror: null, onmessage: null, close() {} }),
+  checkKey: staticErr,
+  refresh: staticErr,
+  addTicker: staticErr,
+  removeTicker: staticErr,
+  retrain: staticErr,
+  learnNow: staticErr,
+  syncNews: staticErr,
+} : {
   tickers: () => request("/api/tickers"),
   stock: (t) => request(`/api/stock/${encodeURIComponent(t)}`),
   market: () => request("/api/market"),
