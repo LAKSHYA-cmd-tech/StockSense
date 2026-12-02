@@ -1,0 +1,24 @@
+[project]
+name = "stocksense"
+version = "3.0.0"
+description = "Live NSE stock forecasting with an LSTM ensemble, market context and FinBERT news sentiment"
+requires-python = ">=3.10,<3.13"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["web", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+  "E501",    # long lines are fine for tables/strings
+  "B008",    # FastAPI Depends() in defaults
+  "S101",    # assert in tests and invariant checks
+  "S311",    # random is not used for security
+  "S603", "S607",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+"scripts/*" = ["E402"]

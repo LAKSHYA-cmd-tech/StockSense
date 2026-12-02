@@ -1,0 +1,59 @@
+databases:
+  - name: stocksense-db
+    databaseName: stocksense
+    user: stocksense
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: stocksense-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stocksense-db
+          property: connectionString
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_FORMAT
+        value: json
+      - key: SENTIMENT_ENGINE
+        value: vader
+      - key: PORT
+        value: "8000"
+    disk:
+      name: stocksense-models
+      mountPath: /app/models
+      sizeGB: 1
+
+  - type: worker
+    name: stocksense-worker
+    runtime: docker
+    plan: standard
+    dockerCommand: python -m stockai.worker
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stocksense-db
+          property: connectionString
+      - key: ADMIN_TOKEN
+        fromService:
+          type: web
+          name: stocksense-api
+          envVarKey: ADMIN_TOKEN
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_FORMAT
+        value: json
+      - key: SENTIMENT_ENGINE
+        value: finbert
+      - key: CONTINUOUS_LEARN_HOURS
+        value: "4"
+    disk:
+      name: stocksense-worker-models
+      mountPath: /app/models
+      sizeGB: 1

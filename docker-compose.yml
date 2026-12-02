@@ -1,0 +1,65 @@
+# Production-style stack: PostgreSQL + API + worker.
+#   cp .env.example .env   (set ADMIN_TOKEN and POSTGRES_PASSWORD)
+#   docker compose up -d --build
+# The first start backfills news and trains the models (20-40 min on CPU).
+# Put a reverse proxy with HTTPS (Caddy, Nginx, Traefik or your host's) in front of port 8000.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: stocksense
+      POSTGRES_USER: stocksense
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stocksense -d stocksense"]
+      interval: 10s
+      retries: 10
+
+  api:
+    build: .
+    image: stocksense:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://stocksense:${POSTGRES_PASSWORD}@db:5432/stocksense
+    volumes:
+      - models:/app/models        # read: live model version for /api/system
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    image: stocksense:latest
+    restart: unless-stopped
+    command: ["python", "-m", "stockai.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://stocksense:${POSTGRES_PASSWORD}@db:5432/stocksense
+    volumes:
+      - models:/app/models
+      - hfcache:/app/data/hf-cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time,sys; from stockai import store; b=store.kv_get('worker_heartbeat'); sys.exit(0 if b and time.time()-float(b)<120 else 1)"]
+      interval: 60s
+      start_period: 120s
+      retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 6g
+
+volumes:
+  pgdata:
+  models:
+  hfcache:
