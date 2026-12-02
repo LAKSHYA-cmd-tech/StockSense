@@ -38,16 +38,40 @@ def version_dir(v: str) -> Path:
     return REG_DIR / v
 
 
+def _kv_get_json(key: str, default=None):
+    try:
+        from stockai import store
+        raw = store.kv_get(key)
+        return json.loads(raw) if raw else default
+    except Exception:
+        return default
+
+
+def _sync_kv() -> None:
+    """Mirror registry metadata to DB so a diskless API container sees live model state."""
+    try:
+        from stockai import store
+        cur = current_version()
+        if cur:
+            store.kv_set("registry_current", json.dumps(cur))
+        store.kv_set("registry_versions", json.dumps(_local_versions()))
+        if HISTORY.exists():
+            store.kv_set("registry_promotions", HISTORY.read_text())
+    except Exception as exc:
+        log.debug("registry kv sync skipped: %s", exc)
+
+
 def current_version() -> str | None:
-    if not CURRENT.exists():
-        return None
-    v = json.loads(CURRENT.read_text()).get("version")
-    return v if v and version_dir(v).exists() else None
+    if CURRENT.exists():
+        v = json.loads(CURRENT.read_text()).get("version")
+        if v and version_dir(v).exists():
+            return v
+    return _kv_get_json("registry_current")
 
 
 def current_dir() -> Path | None:
     v = current_version()
-    return version_dir(v) if v else None
+    return version_dir(v) if v and version_dir(v).exists() else None
 
 
 def load_meta(v: str) -> dict:
@@ -57,17 +81,23 @@ def load_meta(v: str) -> dict:
 def _log_decision(entry: dict) -> None:
     hist = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
     hist.append(entry)
+    HISTORY.parent.mkdir(parents=True, exist_ok=True)
     HISTORY.write_text(json.dumps(hist[-100:], indent=2))
+    _sync_kv()
 
 
 def history() -> list[dict]:
-    return json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+    if HISTORY.exists():
+        return json.loads(HISTORY.read_text())
+    return _kv_get_json("registry_promotions", [])
 
 
 def set_current(v: str, reason: str) -> None:
+    CURRENT.parent.mkdir(parents=True, exist_ok=True)
     tmp = CURRENT.with_suffix(".tmp")
     tmp.write_text(json.dumps({"version": v, "since": time.time(), "reason": reason}))
     tmp.replace(CURRENT)
+    _sync_kv()
     log.info("live model -> %s (%s)", v, reason)
 
 
@@ -121,8 +151,8 @@ def _prune() -> None:
             shutil.rmtree(REG_DIR / name, ignore_errors=True)
 
 
-def list_versions() -> list[dict]:
-    cur = current_version()
+def _local_versions() -> list[dict]:
+    cur = json.loads(CURRENT.read_text()).get("version") if CURRENT.exists() else None
     out = []
     for p in sorted(REG_DIR.glob("v*")):
         try:
@@ -134,6 +164,11 @@ def list_versions() -> list[dict]:
         out.append({"version": p.name, "trained_at": m.get("trained_at"), "live": p.name == cur,
                     "accuracy": lm.get("directional_accuracy"), "brier": lm.get("brier")})
     return out
+
+
+def list_versions() -> list[dict]:
+    local = _local_versions()
+    return local if local else _kv_get_json("registry_versions", [])
 
 
 if __name__ == "__main__":

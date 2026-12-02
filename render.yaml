@@ -8,7 +8,7 @@ services:
   - type: web
     name: stocksense-api
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
@@ -25,10 +25,6 @@ services:
         value: vader
       - key: PORT
         value: "8000"
-    disk:
-      name: stocksense-models
-      mountPath: /app/models
-      sizeGB: 1
 
   - type: worker
     name: stocksense-worker
