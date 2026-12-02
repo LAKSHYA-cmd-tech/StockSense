@@ -154,4 +154,4 @@ CI (`.github/workflows/ci.yml`) runs lint, tests, the frontend build and the Doc
   Analyst rules. Keep it educational or get advice. Yahoo/Google data is not licensed for commercial use.
 
 ## Team
-Lakshya Sahu (lead), Rishita Rajput, Sumed Sahu, Trisha Tembhare · Guide: Ms Liza Patel
+Lakshya Sahu (lead), Rishita Rajput, Sumed Sahu · Guide: Digvijay Singh
