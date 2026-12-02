@@ -20,9 +20,9 @@ COPY stockai/ stockai/
 COPY api/ api/
 COPY scripts/ scripts/
 COPY --from=web /web/dist web/dist
-RUN useradd --create-home --uid 10001 app && mkdir -p data models outputs && chown -R app:app /app
+RUN useradd --create-home --uid 1000 app && mkdir -p data models outputs && chown -R app:app /app && chmod -R 775 /app/data /app/models /app/outputs
 USER app
-EXPOSE 8000
+EXPOSE 8000 7860
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\",\"8000\")}/api/health').status==200 else 1)"
-CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*'"]
+  CMD python -c "import os,urllib.request,sys; p=os.getenv('PORT') or ('7860' if os.getenv('SPACE_ID') else '8000'); sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{p}/api/health').status==200 else 1)"
+CMD ["python", "scripts/entrypoint.py"]

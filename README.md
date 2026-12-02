@@ -95,6 +95,7 @@ Services: `db` (PostgreSQL 16), `api` (port 8000, health check), `worker` (heart
 check). Put an HTTPS reverse proxy in front (Caddy/Nginx/your host's). The worker needs about
 4–6 GB RAM (TensorFlow + FinBERT).
 
+- **Hugging Face Spaces (Free 16 GB RAM)**: Create a new **Docker** Space on [huggingface.co/new-space](https://huggingface.co/new-space), or add an `HF_TOKEN` secret to your GitHub repo (`Settings → Secrets and variables → Actions`) to auto-sync via [hf-space.yml](.github/workflows/hf-space.yml). The container automatically detects `SPACE_ID`, binds port `7860`, and runs both the API and continuous-learning worker together. Optional: set `DATABASE_URL` (e.g. Neon/Supabase Postgres) and `ADMIN_TOKEN` in Space **Settings → Variables and secrets** so history persists across restarts.
 - **GitHub Container Registry (GHCR)**: Pushing to `main` runs CI (`ruff`, `pytest`, `npm run build`) and publishes `ghcr.io/<owner>/<repo>:latest`.
 - **Render**: Connect your GitHub repo via [render.yaml](render.yaml) (Blueprint deploy).
 - **Railway**: Connect your GitHub repo using [railway.json](railway.json) and add a worker service running `python -m stockai.worker`.

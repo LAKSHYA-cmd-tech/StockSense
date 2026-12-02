@@ -1,0 +1,33 @@
+name: Sync to Hugging Face Spaces
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    if: ${{ secrets.HF_TOKEN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare HF Space README frontmatter
+        run: |
+          python3 -c '
+          from pathlib import Path
+          hdr = "---\ntitle: StockSense\nemoji: 📈\ncolorFrom: purple\ncolorTo: cyan\nsdk: docker\napp_port: 7860\npinned: false\n---\n\n"
+          p = Path("README.md")
+          p.write_text(hdr + p.read_text(encoding="utf-8"), encoding="utf-8")
+          '
+      - name: Push to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE || format('{0}/StockSense', github.repository_owner) }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Add HF Spaces YAML frontmatter" || true
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" HEAD:main
